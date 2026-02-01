@@ -1,0 +1,20 @@
+node_modules/
+dist/
+build/
+*.log
+.env
+.env.local
+**/.env.development
+**/.env.production
+.DS_Store
+coverage/
+*.tsbuildinfo
+.vscode/
+.idea/
+
+# PostgreSQL data (keep folder, ignore data files)
+postgres_data/
+
+# Logger service logs (keep folder, ignore log files)
+logs/*
+!logs/.gitkeep

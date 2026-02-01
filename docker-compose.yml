@@ -1,0 +1,102 @@
+services:
+  logger:
+    build:
+      context: ./logger
+      dockerfile: Dockerfile
+    container_name: tc_logger
+    env_file:
+      - ./logger/.env
+    ports:
+      - "5003:5003"
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - tc_network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: tc_postgres
+    env_file:
+      - ./postgres/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres_data/data:/var/lib/postgresql/data
+    networks:
+      - tc_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  analysis-service:
+    build:
+      context: ./analysis-service
+      dockerfile: Dockerfile
+    container_name: tc_analysis_service
+    env_file:
+      - ./analysis-service/.env.production
+    ports:
+      - "5002:5002"
+    networks:
+      - tc_network
+    depends_on:
+      logger:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tc_backend
+    env_file:
+      - ./backend/.env.production
+    ports:
+      - "5001:5001"
+    networks:
+      - tc_network
+    depends_on:
+      logger:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      analysis-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tc_frontend
+    ports:
+      - "5000:80"
+    networks:
+      - tc_network
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  tc_network:
+    driver: bridge

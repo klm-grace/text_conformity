@@ -1,0 +1,7 @@
+node_modules
+npm-debug.log
+logs
+dist
+.env
+.git
+.gitignore
